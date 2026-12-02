@@ -1505,7 +1505,7 @@ function qItem(q){const op=OPEN.has(q.n);const vc=vClass(q.v);return `<div class
 const norm=s=>String(s).replace(/\s+/g,"").toLowerCase();
 const isCctvQ=q=>/cctv|씨씨|녹화|영상정보|화상정보|감시카메라|영상/i.test(String(q||""));
 const hubCard=()=>`<button class="hubcard" data-go="cctvHub"><span>🎞️</span><b>CCTV 한눈에 바로가기</b><small>열람 요청·설치·관리대장을 한 화면에</small><i>›</i></button>`;
-function filterQ(){const k=norm(S.query);return Q.filter(q=>(S.filter==="전체"||(q.sc||[]).includes(S.filter))&&(S.vf==="all"||q.v===S.vf)&&(!k||norm((q.st||"")+q.q+q.why+q.todo.join("")+(q.cond||"")).includes(k)));}
+function filterQ(){const k=norm(S.query);return Q.filter(q=>(S.filter==="전체"||(q.sc||[]).includes(S.filter))&&(S.vf==="all"||q.v===S.vf)&&(!k||(h=>h.includes(k)||S.query.trim().split(/\s+/).map(norm).filter(Boolean).every(w=>h.includes(w)))(norm((q.st||"")+q.q+q.why+q.todo.join("")+(q.cond||"")))));}
 
 function judge(sc){if(sc&&SCN[sc])S.filter=sc;else if(sc==="전체")S.filter="전체";const cur=S.filter;const vfs=[["all","전체"],["no","❌ 안 되는 것"],["warn","⚠️ 조건부"],["ok","⭕ 되는 것"]];return `
  ${backBtn("교직원 화면","staff")}
@@ -1710,11 +1710,12 @@ function search(){return `${backBtn("처음으로","home")}<h1>🔍 통합 검�
  <input class="search" id="gs" placeholder="상황·절차·양식·용어를 한 번에 찾습니다" value="${esc(S.gq)}" autofocus>
  <div id="gres" style="margin-top:12px"></div>`;}
 function searchResults(){const k=norm(S.gq);if(!k)return `<div class="empty">검색어를 입력하세요. 예: 졸업앨범, 하드디스크, 대외비, CCTV</div>`;
- const qs=Q.filter(q=>norm(q.q+q.why+q.todo.join("")+q.c).includes(k));
- const ps=Object.entries(PROC).filter(([key,p])=>norm(procText(p)).includes(k));
- const fs=FORM_ORDER.filter(f=>norm(f[1]+f[2]).includes(k));
- const gs=Object.entries(GLOSS).filter(([t,d])=>norm(t+d).includes(k));
- const ss=SOS.filter(s=>norm(s.t+s.steps.join("")).includes(k));
+ const ws=S.gq.trim().split(/\s+/).map(norm).filter(Boolean);const has=t=>{const h=norm(t);return h.includes(k)||ws.every(w=>h.includes(w));};
+ const qs=Q.filter(q=>has((q.st||"")+q.q+q.why+q.todo.join("")+q.c+(q.cond||"")));
+ const ps=Object.entries(PROC).filter(([key,p])=>has(procText(p)+(PDS[key]||"")));
+ const fs=FORM_ORDER.filter(f=>has(f[1]+f[2]));
+ const gs=Object.entries(GLOSS).filter(([t,d])=>has(t+d));
+ const ss=SOS.filter(s=>has(s.t+s.steps.join("")));
  const tot=qs.length+ps.length+fs.length+gs.length+ss.length;
  if(!tot)return `${isCctvQ(S.gq)?hubCard():""}<div class="empty">찾는 내용이 없습니다. 다른 낱말로 찾아보세요.</div>`;
  return `${isCctvQ(S.gq)?hubCard():""}<p style="font-size:13px;color:var(--sub)">${tot}건</p>
@@ -1840,8 +1841,11 @@ document.getElementById("licBtn").onclick=()=>lm.classList.add("show");
 lm.onclick=e=>{if(e.target===lm||e.target.dataset.close!==undefined)lm.classList.remove("show");};
 
 // 시작: 새로고침해도 보던 화면 유지
-render(history.state||{view:"home"});
-if(!history.state)history.replaceState({view:"home"},"");
+/* 주소 뒤 ?q=검색어 로 들어오면 통합 검색을 바로 엽니다(학교 연장통 검색·길잡이 연결용) */
+const QP=new URLSearchParams(location.search).get("q");
+if(QP)S.gq=QP.trim();
+if(QP&&!history.state){history.replaceState({view:"home"},"");history.pushState({view:"search"},"");render({view:"search"});}
+else{render(history.state||{view:"home"});if(!history.state)history.replaceState({view:"home"},"");}
 </script>
 </body>
 </html>
